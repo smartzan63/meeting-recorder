@@ -238,32 +238,54 @@ def _transcribe_with_azure(
     audio_path: str,
     status_callback: Callable[[str], None],
     language: str = "auto",
+    model_key: str = "azure",
 ) -> tuple[str, str | None]:
-    """Transcribe audio using Azure AI Speech Fast Transcription API with diarization."""
+    """Transcribe audio using Azure AI Speech Fast Transcription API with diarization.
+
+    MAI-Transcribe models go through the same endpoint via enhancedMode.
+    """
     import json
     import requests
 
-    if not config.AZURE_SPEECH_KEY:
-        raise RuntimeError("AZURE_SPEECH_KEY is not set — add it to your .env file")
+    enhanced_model = config.AZURE_MODELS.get(model_key, config.AZURE_MODELS["azure"])["enhanced_model"]
+    if enhanced_model:
+        key, region, key_var = config.AZURE_SPEECH_MAI_KEY, config.AZURE_SPEECH_MAI_REGION, "AZURE_SPEECH_MAI_KEY"
+        api_version = "2025-10-15"
+        # MAI-Transcribe takes bare language codes ("en"), not locales ("en-US").
+        locales = [language.split("-")[0]]
+    else:
+        key, region, key_var = config.AZURE_SPEECH_KEY, config.AZURE_SPEECH_REGION, "AZURE_SPEECH_KEY"
+        api_version = "2024-11-15"
+        locales = [language]
 
-    region = config.AZURE_SPEECH_REGION
-    url = f"https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15"
+    if not key:
+        raise RuntimeError(f"{key_var} is not set — add it to your .env file")
+
+    url = f"https://{region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version={api_version}"
 
     definition = {
         # Omitting locales lets Azure identify any supported primary language.
         # Explicit locale selection remains available when recognition needs help.
-        **({} if language == "auto" else {"locales": [language]}),
+        **({} if language == "auto" else {"locales": locales}),
         "diarization": {"enabled": True},
         "profanityFilterMode": "None",
+        **({"enhancedMode": {
+            "enabled": True,
+            "model": enhanced_model,
+            # MAI-Transcribe-2 with diarization returns segment offsets of 0 on long
+            # audio; word timestamps carry the real timing (verified 2026-10-14).
+            "modelOptions": {"transcribeStyle": "clean", "timestamps": "word"},
+        }} if enhanced_model else {}),
     }
 
-    status_callback("Uploading audio to Azure Speech...")
+    label = enhanced_model or "Azure Speech"
+    status_callback(f"Uploading audio to {label}...")
     t0 = time.time()
 
     with open(audio_path, "rb") as audio_file:
         response = requests.post(
             url,
-            headers={"Ocp-Apim-Subscription-Key": config.AZURE_SPEECH_KEY},
+            headers={"Ocp-Apim-Subscription-Key": key},
             files={
                 "audio": (Path(audio_path).name, audio_file, "audio/wav"),
                 "definition": (None, json.dumps(definition), "application/json"),
@@ -273,7 +295,7 @@ def _transcribe_with_azure(
     if response.status_code != 200:
         raise RuntimeError(f"Azure Speech API error {response.status_code}: {response.text}")
 
-    logger.info("Azure Speech: transcription done in %.1fs", time.time() - t0)
+    logger.info("%s: transcription done in %.1fs", label, time.time() - t0)
 
     data = response.json()
     return _format_azure_transcript(data)
@@ -281,7 +303,7 @@ def _transcribe_with_azure(
 
 def _transcribe(provider: str, audio_path: str, model_key: str, status_callback: Callable[[str], None], language: str) -> str:
     if provider == "azure":
-        return _transcribe_with_azure(audio_path, status_callback, language)
+        return _transcribe_with_azure(audio_path, status_callback, language, model_key)
     if provider == "gemini":
         return _transcribe_with_gemini(audio_path, model_key, status_callback, language)
     raise RuntimeError(f"Unsupported transcription provider: {provider}")
@@ -292,6 +314,9 @@ def _format_azure_transcript(data: dict) -> str:
     lines = []
     for phrase in data.get("phrases", []):
         offset_ms = phrase.get("offsetMilliseconds", 0)
+        word_offsets = [w["offsetMilliseconds"] for w in phrase.get("words", []) if "offsetMilliseconds" in w]
+        if not offset_ms and word_offsets:
+            offset_ms = min(word_offsets)
         speaker = phrase.get("speaker", 0)
         text = phrase.get("text", "").strip()
         if not text:
@@ -689,7 +714,7 @@ def _run_pipeline_sync(
             raise
         logger.exception("%s transcription failed; retrying once with %s fallback", provider, fallback_provider)
         status_callback(f"{provider.title()} transcription failed; retrying with {fallback_provider.title()} fallback...")
-        fallback_model = config.DEFAULT_MODEL if fallback_provider == "gemini" else "azure"
+        fallback_model = config.DEFAULT_MODEL if fallback_provider == "gemini" else config.AZURE_DEFAULT_MODEL
         transcript = _transcribe(fallback_provider, upload_path, fallback_model, status_callback, language)
         fallback_used = f"{fallback_provider.title()} fallback"
 

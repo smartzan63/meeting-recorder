@@ -65,6 +65,7 @@ type Model = {
   key: string
   label: string
   default: boolean
+  provider?: string
   input_per_1m?: number | null
   audio_per_1m?: number | null
   output_per_1m?: number | null
@@ -730,7 +731,7 @@ export default function App() {
   }, [state.transcript])
 
   // Provider label
-  const providerLabel = models.length === 1 && models[0]?.key === 'azure' ? 'Azure' : 'Gemini'
+  const providerLabel = models[0]?.provider === 'azure' ? 'Azure' : 'Gemini'
 
   const isLoading = state.status === 'transcribing'
 

@@ -151,9 +151,25 @@ DEFAULT_MODEL = "gemini-3.8-flash"
 # --- Azure ---
 AZURE_SPEECH_KEY = os.getenv("AZURE_SPEECH_KEY", "")
 AZURE_SPEECH_REGION = os.getenv("AZURE_SPEECH_REGION", "")
+# MAI-Transcribe runs only in LLM Speech regions (e.g. northeurope), so it can
+# need a separate Speech resource from the standard model. Falls back to the
+# standard key/region when unset.
+AZURE_SPEECH_MAI_KEY = os.getenv("AZURE_SPEECH_MAI_KEY", "") or AZURE_SPEECH_KEY
+AZURE_SPEECH_MAI_REGION = os.getenv("AZURE_SPEECH_MAI_REGION", "") or AZURE_SPEECH_REGION
+
+# Azure transcription models. "azure" is the original key and stays valid so
+# existing transcript versions and API callers keep working.
+AZURE_MODELS = {
+    "mai-transcribe-2": {"label": "MAI-Transcribe-2 (preview, recommended)", "enhanced_model": "MAI-Transcribe-2"},
+    "azure": {"label": "Azure Speech standard", "enhanced_model": None},
+}
+AZURE_DEFAULT_MODEL = os.getenv(
+    "AZURE_DEFAULT_MODEL",
+    "mai-transcribe-2" if os.getenv("AZURE_SPEECH_MAI_KEY") else "azure",
+)
 AZURE_OPENAI_ENDPOINT = os.getenv("AZURE_OPENAI_ENDPOINT", "")
 AZURE_OPENAI_KEY = os.getenv("AZURE_OPENAI_KEY", "")
-AZURE_OPENAI_DEPLOYMENT = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-5-mini")
+AZURE_OPENAI_DEPLOYMENT = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-6-luna")
 
 # Web server port
 PORT = int(os.getenv("PORT", "8080"))

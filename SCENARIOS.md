@@ -212,7 +212,7 @@ Prerequisites: OBS is running, WebSocket enabled on port 4455, recording output 
 - Default model is pre-selected
 
 **S8.2 — Model selector hidden for single-model provider**
-- When `PROVIDER=azure`, only "Azure AI Speech" is available and the selector is hidden
+- When `PROVIDER=azure`, the selector offers "MAI-Transcribe-2 (preview, recommended)" and "Azure Speech standard"; MAI-Transcribe-2 is the default when `AZURE_SPEECH_MAI_KEY` is set
 
 **S8.3 — Model selector disabled while busy**
 - Selector is disabled during recording, stopping, and transcribing states

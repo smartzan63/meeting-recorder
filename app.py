@@ -22,19 +22,19 @@ import config
 
 
 def _model_label(model_key: str) -> str:
-    if model_key == "azure":
-        return "Azure AI Speech"
+    if model_key in config.AZURE_MODELS:
+        return config.AZURE_MODELS[model_key]["label"]
     return config.MODELS.get(model_key, {}).get("label", model_key)
 
 
 def _valid_model_key(model_key: str) -> bool:
     if config.PRIMARY_PROVIDER == "azure":
-        return model_key == "azure"
+        return model_key in config.AZURE_MODELS
     return model_key in config.MODELS
 
 
 def _default_model_key() -> str:
-    return "azure" if config.PRIMARY_PROVIDER == "azure" else config.DEFAULT_MODEL
+    return config.AZURE_DEFAULT_MODEL if config.PRIMARY_PROVIDER == "azure" else config.DEFAULT_MODEL
 
 
 def _available_providers() -> list[str]:
@@ -198,10 +198,14 @@ async def models():
 
 def _models_for_provider(provider: str) -> list[dict]:
     if provider == "azure":
-        return [{"key": "azure", "label": "Azure AI Speech", "default": True}]
+        return [
+            {"key": key, "label": cfg["label"], "default": key == config.AZURE_DEFAULT_MODEL, "provider": "azure"}
+            for key, cfg in config.AZURE_MODELS.items()
+        ]
     return [
         {
             "key": key,
+            "provider": "gemini",
             "label": cfg["label"],
             "default": key == config.DEFAULT_MODEL,
             "input_per_1m": cfg.get("input_per_1m"),
@@ -515,9 +519,10 @@ async def reprocess_transcript(transcript_id: str, body: dict):
     provider = (body.get("provider") or config.PRIMARY_PROVIDER).strip()
     if provider not in _available_providers():
         return JSONResponse(status_code=400, content={"error": f"Provider is not configured: {provider}"})
-    model_key = (body.get("model") or ("azure" if provider == "azure" else config.DEFAULT_MODEL)).strip()
+    model_key = (body.get("model") or (config.AZURE_DEFAULT_MODEL if provider == "azure" else config.DEFAULT_MODEL)).strip()
     if provider == "azure":
-        model_key = "azure"
+        if model_key not in config.AZURE_MODELS:
+            model_key = config.AZURE_DEFAULT_MODEL
     elif model_key not in config.MODELS:
         return JSONResponse(status_code=400, content={"error": f"Unknown Gemini model: {model_key}"})
 

@@ -129,6 +129,7 @@ Requires two Azure resources:
 | Resource | Purpose |
 |---|---|
 | Azure AI Speech (S0) | Transcription + speaker diarization via Fast Transcription API |
+| Azure AI Speech (S0), LLM Speech region | Optional: MAI-Transcribe-2 (preview) through the same API with `enhancedMode` |
 | Azure OpenAI | Summarization and speaker name enrichment — deploy a chat-completions model (e.g. `gpt-5.2`) |
 
 Azure AI Speech Fast Transcription API is recommended by Microsoft for meeting recordings — it handles files up to 1 GB with no file size limit, unlike the 25 MB cap on Azure OpenAI audio endpoints.
@@ -147,9 +148,12 @@ Copy `.env.example` to `.env`. The file is never committed (`.gitignore`).
 | `GEMINI_API_KEY` | — | Required for Gemini primary or enabled fallback |
 | `AZURE_SPEECH_KEY` | — | Required when `PRIMARY_PROVIDER=azure` |
 | `AZURE_SPEECH_REGION` | — | Azure Speech resource region (e.g. `westeurope`) |
+| `AZURE_SPEECH_MAI_KEY` | `AZURE_SPEECH_KEY` | Key for the Speech resource used by MAI-Transcribe-2. Setting it makes MAI-Transcribe-2 the default Azure model |
+| `AZURE_SPEECH_MAI_REGION` | `AZURE_SPEECH_REGION` | Region for MAI-Transcribe-2. Must be an LLM Speech region (e.g. `northeurope`); `westeurope` is not one |
+| `AZURE_DEFAULT_MODEL` | `mai-transcribe-2` if the MAI key is set, else `azure` | Default Azure model: `mai-transcribe-2` or `azure` (standard) |
 | `AZURE_OPENAI_ENDPOINT` | — | Azure OpenAI endpoint URL |
 | `AZURE_OPENAI_KEY` | — | Azure OpenAI key |
-| `AZURE_OPENAI_DEPLOYMENT` | `gpt-5.2` | Azure OpenAI deployment name |
+| `AZURE_OPENAI_DEPLOYMENT` | `gpt-6-luna` | Azure OpenAI deployment name |
 | `RECORDINGS_DIR` | `./data/audio` | Where audio files are saved |
 | `TRANSCRIPTS_HOST_DIR` | `./data/transcripts` | Host directory bind-mounted for transcripts. Point it at any host path to store transcripts outside the project. On Windows use forward slashes and no quotes, e.g. `C:/Users/you/transcripts` |
 | `TRANSCRIPTS_DIR` | `/app/external-transcripts` | In-container path the app writes transcripts to (matches the bind-mount target). Leave as-is on every OS |
