@@ -8,6 +8,10 @@ services:
       - .env
     environment:
       OBS_HOST: "host.docker.internal"
+      # Secrets from the shell (e.g. a secret manager), override env_file.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OBS_PASSWORD: ${OBS_PASSWORD:-}
+      NOTION_TOKEN: ${NOTION_TOKEN:-}
       # Container path the app writes transcripts to (matches the bind target
       # below). Default makes the external mount active without needing .env.
       TRANSCRIPTS_DIR: ${TRANSCRIPTS_DIR:-/app/external-transcripts}
